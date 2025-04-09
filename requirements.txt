@@ -1,7 +1,7 @@
 # UniFuse
-torch==2.3.0
-torchvision==0.18.0
-tensorboard==2.14.0
+# torch==2.3.0
+# torchvision==0.18.0
+# tensorboard==2.14.0
 PyYAML==6.0.1
 timm==0.9.12
 einops==0.7.0

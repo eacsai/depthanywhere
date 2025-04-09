@@ -20,7 +20,7 @@ def force_config_value_type(val):
 def parse_args():
     parser = argparse.ArgumentParser(
         formatter_class=argparse.ArgumentDefaultsHelpFormatter)
-    parser.add_argument('--config')
+    parser.add_argument('--config', default="configs/unifuse_st3d.cfg")
 
     # Read experiment setting from config file first
     config_args, remaining_argv = parser.parse_known_args()

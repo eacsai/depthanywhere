@@ -145,7 +145,7 @@ class ModelVIGOR(nn.Module):
         self.global_step = 0
         self.model = load_model('checkpoints/UniFuse/UniFuse_SpatialAudioGen.pth', device, 'UniFuse')
         # self.metric_model = torch.hub.load("/home/qiwei/.cache/torch/hub/yvanyin_metric3d_main", "metric3d_vit_large", source='local')
-        self.metric_model = torch.hub.load('yvanyin/metric3d', 'metric3d_vit_large', pretrain=True)
+        # self.metric_model = torch.hub.load('yvanyin/metric3d', 'metric3d_vit_large', pretrain=True)
         self.model.eval()
 
     def create_data(self, grd_path, grd_img, save_path):
@@ -160,12 +160,12 @@ class ModelVIGOR(nn.Module):
         cube = torch.stack(cubes, dim=0).squeeze(1)
         with torch.no_grad():
             outputs = self.model(rgb, cube)
-            metric_depth, metric_confidence, metric_output_dict = self.metric_model.inference({'input': grd_img})
+            # metric_depth, metric_confidence, metric_output_dict = self.metric_model.inference({'input': grd_img})
             grd_img = F.interpolate(grd_img, (320, 640), mode='bilinear', align_corners=True)
             depth = F.interpolate(outputs['pred_depth'], (320, 640), mode='bilinear', align_corners=True)
-            metric_depth = F.interpolate(metric_depth, (320, 640), mode='bilinear', align_corners=True)
-            mask = (grd_img != 0).any(dim=1, keepdim=True).float()
-            metric_depth = (metric_depth * mask).squeeze(1)
+            # metric_depth = F.interpolate(metric_depth, (320, 640), mode='bilinear', align_corners=True)
+            # mask = (grd_img != 0).any(dim=1, keepdim=True).float()
+            # metric_depth = (metric_depth * mask).squeeze(1)
 
             depth = depth.squeeze()
             depth = depth - depth.min()
@@ -181,20 +181,20 @@ class ModelVIGOR(nn.Module):
             mask = (grd_img != 0).any(dim=1).float() 
             depth1 = depth1 * mask / range1
 
-            s_metric, d_metric_Pano = compute_scaling_factor(metric_depth, depth1)
+            # s_metric, d_metric_Pano = compute_scaling_factor(metric_depth, depth1)
 
-            # depth1 =  depth1 * 255
-            # depth_numpy = depth1.to(torch.uint8).cpu().numpy()
+            depth1 =  depth1 * 255
+            depth_numpy = depth1.to(torch.uint8).cpu().numpy()
 
             # test_img = to_pil_image(grd_img[0])
             # test_img.save('grd.png')
             for b in range(len(save_path)):
-                # pil_image = Image.fromarray(depth_numpy[b])
-                # onlyDepth(depth1[b], 'grd_depth.png')
-                # pil_image.save(save_path[b], format='PNG')
+                pil_image = Image.fromarray(depth_numpy[b])
+                onlyDepth(depth1[b], 'grd_depth.png')
+                pil_image.save(save_path[b], format='PNG')
 
-                d_metric_Pano_np = d_metric_Pano[b].cpu().numpy()
-                np.save(save_path[b].replace('_depth.png', '.npy'), d_metric_Pano_np)
+                # d_metric_Pano_np = d_metric_Pano[b].cpu().numpy()
+                # np.save(save_path[b].replace('_depth.png', '.npy'), d_metric_Pano_np)
 
             # i = 2
             # showDepth(depth[0, i], tensor_to_cv2_image(pers_imgs[0, i]))

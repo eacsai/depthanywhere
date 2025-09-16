@@ -17,7 +17,7 @@ from baseline_models.HoHoNet.lib.model.hohonet import HoHoNet
 sys.path.append("baseline_models/EGformer/")
 from baseline_models.EGformer.models.egformer import EGDepthModel
 from utils.Projection import py360_E2C
-# import plotly.graph_objs as go
+import plotly.graph_objs as go
 from PIL import Image
 
 np.bool = np.bool_
@@ -47,27 +47,14 @@ def equirectangular_to_xyz(width, height, device):
     phi, theta = torch.meshgrid(phi, theta, indexing='ij')
 
     # 计算 OpenCV 形式的 X, Y, Z 坐标
-    x = torch.sin(phi) * torch.cos(theta)   # OpenCV X: 右
+    x = -torch.sin(phi) * torch.cos(theta)   # OpenCV X: 右
     y = -torch.cos(phi)                     # OpenCV Y: 下
     z = -torch.sin(phi) * torch.sin(theta)  # OpenCV Z: 前
 
     # 将 x, y, z 堆叠在一起，并调整维度 (height, width, 3)
     xyz = torch.stack((x, y, z), dim=-1)  # (B, V, H, W, 3)
 
-    # 旋转矩阵 (顺时针旋转 90 度)
-    R_y_90 = torch.tensor([
-        [0, 0, 1],  
-        [0, 1, 0],  
-        [-1, 0, 0]
-    ], dtype=torch.float32, device=device)
-
-    # 将点云展平进行矩阵乘法 (B*V*H*W, 3) x (3,3)
-    xyz_rotated = xyz.reshape(-1, 3) @ R_y_90.T  # 应用旋转
-
-    # 还原形状为 (H, W, 3)
-    xyz_rotated = xyz_rotated.view(height, width, 3)
-
-    return xyz_rotated
+    return xyz
 
 
 def get_args() -> argparse.Namespace:
@@ -332,39 +319,41 @@ def main():
         image = transform(image)
         mask = (image != 0).any(dim=0, keepdim=True).float().squeeze().cpu().numpy() 
         depth1 = depth1 * mask
-        
+        onlyDepth(torch.tensor(depth1), 'grd_depth.png')
+
+        # show bev img
         forward_map = forward_project(torch.tensor(image[None, ...]).to('cuda'), torch.tensor(depth1[None, None, ...]).to('cuda'), torch.tensor([0.1367]).to('cuda'), 512)
         test_img = to_pil_image(forward_map[0])
         test_img.save(f'{name}_bev.png')
-        # corr = equirectangular_to_xyz(W,H)
-        # corr_w = corr * depth1[:, :, None]
-        # points = corr_w.reshape(-1, 3)
-        # colors = image.permute(1, 2, 0).reshape(-1, 3).cpu().numpy()
 
-        # colors_rgb = ['rgb({},{},{})'.format(int(r * 255), int(g * 255), int(b * 255)) for r, g, b in colors]  # 转换为字符串形式的 RGB
+        # show point cloud
+        corr = equirectangular_to_xyz(W,H)
+        corr_w = corr * depth1[:, :, None]
+        points = corr_w.reshape(-1, 3)
+        colors = image.permute(1, 2, 0).reshape(-1, 3).cpu().numpy()
 
-        # fig = go.Figure(data=[go.Scatter3d(
-        #     x=points[:, 0],
-        #     y=points[:, 1],
-        #     z=points[:, 2],
-        #     mode='markers',
-        #     marker=dict(
-        #         size=3,
-        #         color=colors_rgb,  # 设置颜色
-        #     )
-        # )])
-        # fig.update_layout(scene=dict(
-        #     xaxis=dict(title='X', tick0=0, dtick=1),  # X 轴方向正确
-        #     yaxis=dict(title='Y (Down)', tick0=0, dtick=-1),  # 翻转Y轴
-        #     zaxis=dict(title='Z', tick0=0, dtick=1),  # Z 轴方向正确
-        #     aspectmode='cube'  # 确保XYZ比例一致
-        # ))
-        # # fig.show()
+        colors_rgb = ['rgb({},{},{})'.format(int(r * 255), int(g * 255), int(b * 255)) for r, g, b in colors]  # 转换为字符串形式的 RGB
 
-        # # 保存为 HTML 文件，下载后用浏览器打开
-        # fig.write_html("point_cloud1.html")
+        fig = go.Figure(data=[go.Scatter3d(
+            x=points[:, 0],
+            y=points[:, 1],
+            z=points[:, 2],
+            mode='markers',
+            marker=dict(
+                size=3,
+                color=colors_rgb,  # 设置颜色
+            )
+        )])
+        fig.update_layout(scene=dict(
+            xaxis=dict(title='X', tick0=0, dtick=1),  # X 轴方向正确
+            yaxis=dict(title='Y (Down)', tick0=0, dtick=-1),  # 翻转Y轴
+            zaxis=dict(title='Z', tick0=0, dtick=1),  # Z 轴方向正确
+            aspectmode='cube'  # 确保XYZ比例一致
+        ))
+        # fig.show()
 
-        onlyDepth(torch.tensor(depth1), 'grd_depth.png')
+        # 保存为 HTML 文件，下载后用浏览器打开
+        fig.write_html("point_cloud1.html")
     
 
 if __name__ == '__main__':
